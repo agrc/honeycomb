@@ -9,9 +9,11 @@ A module that contains tests for the swarm module
 import shutil
 from os import walk
 from os.path import exists, join
+from pathlib import Path
 
+from mock import Mock, patch
+from PIL import Image
 import requests_mock
-from mock import patch
 from pytest import raises
 
 from honeycomb import config, settings, swarm
@@ -71,6 +73,34 @@ def test_upload(check_call_mock):
 
     check_call_mock.assert_called_once()
     assert not exists(column_folder)
+
+
+def test_mixed_upload_keeps_transparent_pngs_and_converts_opaque_pngs(tmp_path):
+    row_folder = tmp_path / "R0000000a"
+    row_folder.mkdir()
+    Image.new("RGBA", (1, 1), (255, 0, 0, 0)).save(row_folder / "C00000004.png")
+    Image.new("RGBA", (1, 1), (255, 0, 0, 255)).save(row_folder / "C00000005.png")
+
+    blob = Mock()
+    blob.exists.return_value = False
+    bucket = Mock()
+    bucket.blob.return_value = blob
+    storage_client = Mock()
+    storage_client.bucket.return_value = bucket
+
+    with patch("honeycomb.swarm.config.get_storage_client", return_value=storage_client):
+        swarm.process_row_folder(
+            "Terrain", "bucket", "5", Mock(), "MIXED", False, False, row_folder
+        )
+
+    uploaded = {
+        Path(call.args[0]).stem: call.kwargs["content_type"]
+        for call in blob.upload_from_filename.call_args_list
+    }
+    assert uploaded == {
+        "C00000004": "image/png",
+        "C00000005": "image/jpeg",
+    }
 
 
 @requests_mock.mock()

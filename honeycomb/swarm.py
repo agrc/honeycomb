@@ -191,6 +191,11 @@ def convert_png_to_jpg(file_path) -> Path:
     return new_file_path
 
 
+def _has_transparency(file_path: Path) -> bool:
+    with Image.open(file_path) as image:
+        return image.convert("RGBA").getchannel("A").getextrema()[0] < 255
+
+
 def process_row_folder(
     name,
     bucket_name,
@@ -232,7 +237,11 @@ def process_row_folder(
             #: set the content type explicitly in case it ever changes for a particular tile
             #: if you pass none then the content type of the existing blob object is used
             if file_path.suffix == ".png":
-                if image_type and image_type.upper() == "JPEG":
+                normalized_image_type = (image_type or "").upper()
+                if normalized_image_type == "JPEG" or (
+                    normalized_image_type == "MIXED"
+                    and not _has_transparency(file_path)
+                ):
                     file_path = convert_png_to_jpg(file_path)
                     content_type = "image/jpeg"
                     converted = True

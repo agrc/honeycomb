@@ -18,9 +18,8 @@ This is an effort to polish/standardize/automate a mishmash of stand-alone pytho
 
 1. Install ArcGIS Pro (Standard license level or higher)
 1. Create new python conda environment and activate
-1. `conda create --name honeycomb python=3.11`
+1. `conda create --name honeycomb --clone arcgispro-py3`
 1. `conda activate honeycomb`
-1. `conda install arcpy -c esri`
 1. Clone repository to local folder.
 1. From project folder base:
    `pip install -e . --upgrade`
@@ -66,11 +65,15 @@ Each entry in `basemaps` may optionally include `cacheLocation`, which is the lo
 ```json
 "Terrain": {
    "bucket": "state-of-utah-pyramid-tiles-terrain-v2",
-   "imageType": "JPEG",
+   "imageType": "MIXED",
    "loop": true,
    "cacheLocation": "D:\\Cache\\Terrain"
 }
 ```
+
+Set `imageType` to `JPEG`, `PNG`, or `MIXED`. With `MIXED`, opaque PNG cache
+tiles are uploaded as JPEG and tiles containing transparency remain PNG. The
+local ArcGIS cache configuration does not need to be edited.
 
 ## Adding a New Layer
 
