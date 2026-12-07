@@ -210,8 +210,15 @@ class WorkerBee(object):
                 "in_memory/spot_cache_intersect",
                 join_attributes="ONLY_FID",
             )
-            logger.info("spot caching levels 18-19...")
-            self.cache_extent(settings.SCALES[18:20], str(intersect), SPOT_CACHE_NAME)
+            if int(arcpy.management.GetCount(str(intersect))[0]) == 0:
+                logger.info(
+                    "skipping spot cache levels 18-19: intersection with cache extent is empty"
+                )
+            else:
+                logger.info("spot caching levels 18-19...")
+                self.cache_extent(
+                    settings.SCALES[18:20], str(intersect), SPOT_CACHE_NAME
+                )
 
             self.recache_errors()
 

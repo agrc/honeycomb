@@ -9,9 +9,15 @@ A module that contains tests for the cache module.
 from pathlib import Path
 
 from mock import Mock, call, patch
+from pytest import mark
 
 from honeycomb import settings
-from honeycomb.worker_bee import WorkerBee, intersect_scales, parse_levels
+from honeycomb.worker_bee import (
+    SPOT_CACHE_NAME,
+    WorkerBee,
+    intersect_scales,
+    parse_levels,
+)
 
 
 @patch("honeycomb.worker_bee.socket.gethostbyname", return_value="")
@@ -33,13 +39,20 @@ def test_cache_extent(update_mock, host_mock, count_mock, input_mock):
     WorkerBee("Terrain", spot_path="blah")
 
 
-def test_spot_cache_recaches_errors_before_exploding():
+@mark.parametrize(
+    ("intersection_count", "missing_only"),
+    [(0, False), (0, True), (1, False)],
+)
+def test_spot_cache_checks_intersection_before_caching(
+    intersection_count, missing_only
+):
     manager = Mock()
 
     with (
         patch("honeycomb.worker_bee.config.get_basemap") as get_basemap,
         patch("honeycomb.worker_bee.config.is_dev", return_value=True),
         patch("honeycomb.worker_bee.utilities.validate_map_layers"),
+        patch("honeycomb.worker_bee.logger.info") as log_info,
         patch("honeycomb.worker_bee.update_job"),
         patch("honeycomb.worker_bee.WorkerBee.delete_cache"),
         patch("honeycomb.worker_bee.WorkerBee.get_bundles_count", return_value=0),
@@ -49,17 +62,37 @@ def test_spot_cache_recaches_errors_before_exploding():
         patch(
             "honeycomb.worker_bee.arcpy.analysis.Intersect", return_value="intersected"
         ),
+        patch(
+            "honeycomb.worker_bee.arcpy.management.GetCount",
+            return_value=[str(intersection_count)],
+        ) as get_count,
     ):
         get_basemap.return_value = {"imageType": "jpeg"}
         manager.attach_mock(recache_errors, "recache_errors")
         manager.attach_mock(explode_cache, "explode_cache")
 
-        WorkerBee("Terrain", skip_update=True, skip_test=True, spot_path="blah")
+        bee = WorkerBee(
+            "Terrain",
+            missing_only=missing_only,
+            skip_update=True,
+            skip_test=True,
+            spot_path="blah",
+        )
 
-    assert cache_extent.call_count == 2
+    get_count.assert_called_once_with("intersected")
+    expected_calls = [call(settings.SCALES[:18], "blah", SPOT_CACHE_NAME)]
+    if intersection_count:
+        expected_calls.append(
+            call(settings.SCALES[18:20], "intersected", SPOT_CACHE_NAME)
+        )
+    else:
+        log_info.assert_any_call(
+            "skipping spot cache levels 18-19: intersection with cache extent is empty"
+        )
+    assert cache_extent.call_args_list == expected_calls
     assert manager.mock_calls == [
         call.recache_errors(),
-        call.explode_cache("Terrain"),
+        call.explode_cache("Terrain", bee.cache_directory),
     ]
 
 

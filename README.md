@@ -49,6 +49,10 @@ class larger than the built-in cache extents. This replaces the default area of
 interest for all selected levels. It is separate from `--spot <path>`, which is
 intended to cache only a specific spot, and the two options cannot be combined.
 
+Spot caching intersects the spot polygon with the built-in cache extent for
+levels 18-19. If the intersection is empty, those levels are skipped and the
+reason is logged, including when resuming a job.
+
 ## Config file
 
 Run `honeycomb config open` to open the config file.
