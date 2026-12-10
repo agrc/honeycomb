@@ -23,11 +23,7 @@ def send_email(subject, body):
     Send an email.
     """
     from_address = "honeycomb@utah.gov"
-    to = get_config_value("notify")
-    if not isinstance(to, str):
-        to_addresses = ",".join(to)
-    else:
-        to_addresses = to
+    to_addresses = get_config_value("notify")
     api_key = environ.get("HONEYCOMB_SENDGRID_API_KEY")
 
     if None in [api_key]:
