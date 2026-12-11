@@ -91,7 +91,7 @@ local ArcGIS cache configuration does not need to be edited.
 
 `arcpy` and the Forklift engine are mocked for the unit tests.
 
-Install test dependencies: `pip install ".[tests]" --upgrade`
+Install development dependencies: `pip install ".[dev]" --upgrade`
 
 Running tests/linting: `pytest` or `ptw` to automatically run tests on file changes.
 

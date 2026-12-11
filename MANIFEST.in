@@ -1,2 +1,0 @@
-recursive-include honeycomb/data *
-include README.md
