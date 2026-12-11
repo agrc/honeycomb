@@ -5,7 +5,6 @@ test_config.py
 A module that contains tests for config.py
 """
 
-import arcpy
 import pytest
 from mock import patch
 
@@ -45,11 +44,13 @@ def test_set_config_prop_appends_items_from_list_if_not_overriding(mock_obj):
 def test_add_basemap():
     config.add_basemap("Lite")
     config.add_basemap("Terrain")
-    message = config.add_basemap("Terrain", "state-of-utah-test", "jpeg", True)
+    message = config.add_basemap(
+        "Terrain", "state-of-utah-test", True, imageType="png"
+    )
 
     assert config._get_config()["basemaps"] == {
-        "Lite": {"bucket": None, "loop": False},
-        "Terrain": {"bucket": "state-of-utah-test", "loop": True},
+        "Lite": {"bucket": None, "loop": False, "imageType": "jpeg"},
+        "Terrain": {"bucket": "state-of-utah-test", "loop": True, "imageType": "png"},
     }
     assert message == 'Added "Terrain" basemap. Current basemaps: Lite, Terrain'
 

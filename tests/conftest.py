@@ -1,11 +1,16 @@
 import sys
 from os import path, remove
 from shutil import rmtree
+from types import ModuleType
+from unittest.mock import Mock
 
 import pytest
 
 #: mock arcpy
 sys.path.insert(0, path.join(path.dirname(__file__), "mocks"))
+forklift = ModuleType("forklift")
+forklift.engine = Mock()
+sys.modules["forklift"] = forklift
 from honeycomb import config  # NOQA
 
 

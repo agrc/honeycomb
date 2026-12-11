@@ -20,23 +20,24 @@ from honeycomb.worker_bee import (
 )
 
 
-@patch("honeycomb.worker_bee.socket.gethostbyname", return_value="")
 @patch("honeycomb.worker_bee.WorkerBee.cache")
 @patch("honeycomb.worker_bee.WorkerBee.cache_test_extent")
-@patch("honeycomb.worker_bee.WorkerBee.get_bundles_count")
-def test_init(get_bundles_count, cache_test_extent, cache, host_mock):
-    WorkerBee("Terrain", skip_update=True)
+@patch("honeycomb.worker_bee.WorkerBee.get_bundles_count", return_value=0)
+def test_init(get_bundles_count, cache_test_extent, cache):
+    with (
+        patch("honeycomb.worker_bee.config.get_basemap", return_value={"bucket": "test"}),
+        patch("honeycomb.worker_bee.utilities.validate_map_layers"),
+        patch("honeycomb.worker_bee.WorkerBee.delete_cache"),
+        patch("honeycomb.worker_bee.get_job_status", return_value=False),
+        patch("honeycomb.worker_bee.update_job"),
+        patch("honeycomb.worker_bee.explode_cache"),
+        patch("honeycomb.worker_bee.swarm"),
+    ):
+        WorkerBee("Terrain", skip_update=True)
 
     get_bundles_count.assert_called_once()
     cache_test_extent.assert_called_once()
-
-
-@patch("__builtin__.raw_input", return_value="F")
-@patch("honeycomb.worker_bee.WorkerBee.get_bundles_count")
-@patch("honeycomb.worker_bee.socket.gethostbyname", return_value="")
-@patch("honeycomb.update_data.main")
-def test_cache_extent(update_mock, host_mock, count_mock, input_mock):
-    WorkerBee("Terrain", spot_path="blah")
+    cache.assert_called_once()
 
 
 @mark.parametrize(
@@ -115,11 +116,16 @@ def test_recache_errors_retries_until_empty():
     )
 
 
-@patch("honeycomb.worker_bee.socket.gethostbyname", return_value="")
 @patch("honeycomb.worker_bee.WorkerBee.cache")
 @patch("honeycomb.worker_bee.WorkerBee.get_bundles_count", return_value=0)
-def test_get_progress(get_bundles_count, cache, host_mock):
-    bee = WorkerBee("Terrain", skip_update=True, skip_test=True)
+def test_get_progress(get_bundles_count, cache):
+    with (
+        patch("honeycomb.worker_bee.config.get_basemap", return_value={}),
+        patch("honeycomb.worker_bee.utilities.validate_map_layers"),
+        patch("honeycomb.worker_bee.WorkerBee.delete_cache"),
+        patch("honeycomb.worker_bee.update_job"),
+    ):
+        bee = WorkerBee("Terrain", skip_update=True, skip_test=True)
 
     assert (
         bee.get_progress()
@@ -157,13 +163,13 @@ def test_cache_uses_cache_extent_override(
 
     bee.cache(run_all_levels=False)
 
-    assert bee.cache_extent.call_args_list[:3] == [
+    assert bee.cache_extent.call_args_list[: len(settings.CACHE_EXTENTS)] == [
         call(scales, "larger-area", name, False)
         for name, scales in settings.CACHE_EXTENTS
     ]
 
 
-@patch("honeycomb.worker_bee.arcpy.management.ManageTileCache")
+@patch("honeycomb.worker_bee.arcpy.management.ManageTileCache", create=True)
 def test_cache_extent_uses_configured_cache_location(manage_tile_cache):
     bee = WorkerBee.__new__(WorkerBee)
     bee.basemap = "Terrain"
@@ -175,13 +181,14 @@ def test_cache_extent_uses_configured_cache_location(manage_tile_cache):
         patch("honeycomb.worker_bee.config.is_dev", return_value=False),
         patch("honeycomb.worker_bee.utilities.get_pro_map"),
         patch("honeycomb.worker_bee.update_job"),
+        patch("honeycomb.worker_bee.get_job_status", return_value=[]),
     ):
         bee.cache_extent([1], "area", "name")
 
-    assert manage_tile_cache.call_args.args[0] == "D:/alternate-cache"
+    assert manage_tile_cache.call_args.args[0] == str(bee.cache_directory)
 
 
-@patch("honeycomb.worker_bee.arcpy.management.ExportTileCache")
+@patch("honeycomb.worker_bee.arcpy.management.ExportTileCache", create=True)
 def test_explode_cache_uses_flat_cache_layout(export_tile_cache, tmp_path):
     cache_directory = tmp_path / "caches"
     (cache_directory / "Terrain").mkdir(parents=True)

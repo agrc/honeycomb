@@ -6,19 +6,13 @@ test_swarm.py
 A module that contains tests for the swarm module
 """
 
-import shutil
-from os import walk
-from os.path import exists, join
 from pathlib import Path
 
 from mock import Mock, patch
 from PIL import Image
-import requests_mock
 from pytest import raises
 
-from honeycomb import config, settings, swarm
-
-from . import conftest
+from honeycomb import config, swarm
 
 giza_instance = config.get_config_value("gizaInstance")
 login_path = "{}/login".format(giza_instance)
@@ -29,50 +23,23 @@ def mock_success(requests_mock):
     requests_mock.get("{}/reset".format(giza_instance), status_code=200)
 
 
-@patch("honeycomb.swarm.etl")
-@patch("honeycomb.swarm.upload")
-@requests_mock.mock()
-def test_swarm(upload_mock, etl_mock, requests_mock):
-    mock_success(requests_mock)
-    swarm.swarm("Terrain", "bucket", "png")
+def test_swarm_processes_rows_and_busts_discover_cache(tmp_path):
+    row_folder = tmp_path / "Terrain_Exploded" / "_alllayers" / "L05" / "R0000000a"
+    row_folder.mkdir(parents=True)
 
-    etl_mock.assert_called_once()
+    with (
+        patch(
+            "honeycomb.swarm.process_row_folder",
+            return_value=swarm._empty_upload_summary(),
+        ) as process_row_folder,
+        patch("honeycomb.swarm.bust_discover_cache") as bust_discover_cache,
+    ):
+        swarm.swarm("Terrain", "bucket", "png", cache_directory=tmp_path)
 
-
-def test_etl(benchmark):
-    service = "JPG_Service"
-    shutil.copytree(
-        join(conftest.test_data_folder, service), join(conftest.temp_folder, service)
-    )
-
-    settings.CACHES_DIR = conftest.temp_folder
-
-    benchmark(swarm.etl, service)
-
-    def get_files(folder):
-        entries = []
-        for root, directories, files in walk(folder):
-            files.append([directories, files])
-
-        return entries
-
-    etled_files = get_files(join(conftest.temp_folder, service + "_GCS"))
-    expected_files = get_files(join(conftest.test_data_folder, service + "_GCS"))
-
-    assert etled_files == expected_files
-
-
-@patch("honeycomb.swarm.subprocess.check_call")
-def test_upload(check_call_mock):
-    column_folder = join(conftest.temp_folder, "JPG_Service", "5", "4")
-    shutil.copytree(
-        join(conftest.test_data_folder, "JPG_Service_GCS", "5", "4"), column_folder
-    )
-
-    swarm.upload("bucket", "png", column_folder)
-
-    check_call_mock.assert_called_once()
-    assert not exists(column_folder)
+    process_row_folder.assert_called_once()
+    assert process_row_folder.call_args.args[:3] == ("Terrain", "bucket", "5")
+    assert process_row_folder.call_args.args[-1] == row_folder
+    bust_discover_cache.assert_called_once()
 
 
 def test_mixed_upload_keeps_transparent_pngs_and_converts_opaque_pngs(tmp_path):
@@ -103,13 +70,12 @@ def test_mixed_upload_keeps_transparent_pngs_and_converts_opaque_pngs(tmp_path):
     }
 
 
-@requests_mock.mock()
-def test_bust_discover_cache(mock):
-    mock_success(mock)
+def test_bust_discover_cache(requests_mock):
+    mock_success(requests_mock)
 
     swarm.bust_discover_cache()
 
-    mock.post(login_path, status_code=304)
+    requests_mock.post(login_path, status_code=304)
 
     with raises(Exception):
         swarm.bust_discover_cache()
