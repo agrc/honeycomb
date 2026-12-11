@@ -61,16 +61,18 @@ SCALES = [
 
 EXTENT_0_7 = "CacheExtent_0_7"
 EXTENT_8_9 = "CacheExtent_8_9"
-EXTENT_10_17 = "CacheExtent_10_17"
+EXTENT_10_13 = "CacheExtent_10_13"
+EXTENT_14_17 = "CacheExtent_14_17"
 CACHE_EXTENTS = [
     [EXTENT_0_7, SCALES[0:8]],
     [EXTENT_8_9, SCALES[8:10]],
-    [EXTENT_10_17, SCALES[10:18]],
+    [EXTENT_10_13, SCALES[10:14]],
+    [EXTENT_14_17, SCALES[14:18]],
 ]
 
 EXTENT_18_19 = "CacheExtent_18_19"
 
-GRIDS18_19 = "CacheGrids_4_18_19"
+GRIDS18_19 = "CacheGrids_x4_18_19"
 GRIDS = [
     [GRIDS18_19, SCALES[18]],
     [GRIDS18_19, SCALES[19]],
