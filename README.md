@@ -12,6 +12,9 @@ A python CLI tool used to generate and publish AGRC base maps including:
 
 This is an effort to polish/standardize/automate a mishmash of stand-alone python scripts currently used to update base maps.
 
+For the standalone GDAL-based imagery cache, see
+[gdal-imagery-caching](gdal-imagery-caching/README.md).
+
 ## Installation
 
 \*_not required for data-update command only installation_

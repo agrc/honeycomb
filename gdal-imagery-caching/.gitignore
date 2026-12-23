@@ -1,0 +1,37 @@
+/data/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+
+# Local state and generated tiles
+.state/
+checkpoints/
+gdal-staging/
+gdal-builds/
+tiles/
+WMTS/
+*.checkpoint
+*.checkpoint.json
+*.state
+*.state.json
+*checkpoint*.json
+*state*.json
+*.log
+
+# Local credentials and private keys
+.env
+.env.*
+.gcloud/
+.aws/
+*credential*.json
+*service-account*.json
+*service_account*.json
+secret.*
+secrets.*
+*.secret
+*.pem
+*.key
+*.p12
+*.pfx
